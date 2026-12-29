@@ -51,18 +51,23 @@ void noise_get_heavy(void (*func) (void *, int))
     HANDLE srch;
     WIN32_FIND_DATA finddata;
     DWORD pid;
-    char winpath[MAX_PATH + 3];
     BYTE buf[32];
 
-    GetWindowsDirectory(winpath, sizeof(winpath));
-    strcat(winpath, "\\*");
-    srch = FindFirstFile(winpath, &finddata);
-    if (srch != INVALID_HANDLE_VALUE) {
-        do {
-            func(&finddata, sizeof(finddata));
-        } while (FindNextFile(srch, &finddata));
-        FindClose(srch);
+    strbuf *winpath = strbuf_new();
+    UINT winpathlen = GetWindowsDirectory(
+        strbuf_append(winpath, MAX_PATH), MAX_PATH);
+    if (winpathlen > 0 && winpathlen < MAX_PATH) {
+        strbuf_shrink_to(winpath, winpathlen);
+        put_datapl(winpath, PTRLEN_LITERAL("\\*"));
+        srch = FindFirstFile(winpath->s, &finddata);
+        if (srch != INVALID_HANDLE_VALUE) {
+            do {
+                func(&finddata, sizeof(finddata));
+            } while (FindNextFile(srch, &finddata));
+            FindClose(srch);
+        }
     }
+    strbuf_free(winpath);
 
     pid = GetCurrentProcessId();
     func(&pid, sizeof(pid));
