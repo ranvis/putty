@@ -194,7 +194,7 @@ struct terminal_tag {
     int osc_strlen;
     char osc_string[OSC_STR_MAX + 1];
 
-    char id_string[1024];
+    strbuf *id_string;
 
     unsigned char *tabs;
 

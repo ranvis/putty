@@ -2069,7 +2069,8 @@ Terminal *term_init(Conf *myconf, struct unicode_data *ucsdata, TermWin *win)
     term->ucsdata = ucsdata;
     term->conf = conf_copy(myconf);
     term->compatibility_level = TM_PUTTY;
-    strcpy(term->id_string, "\033[?6c");
+    term->id_string = strbuf_new();
+    put_datapl(term->id_string, PTRLEN_LITERAL("\033[?6c"));
     bufchain_init(&term->inbuf);
     bufchain_init(&term->printer_buf);
     term->has_focus = true;
@@ -2146,6 +2147,7 @@ void term_free(Terminal *term)
     sfree(term->ltemp);
     sfree(term->wcFrom);
     sfree(term->wcTo);
+    strbuf_free(term->id_string);
     strbuf_free(term->answerback);
 
     for (i = 0; i < term->bidi_cache_size; i++) {
@@ -4207,8 +4209,8 @@ static void term_out(Terminal *term, bool called_from_term_data)
                   case 'Z':            /* DECID: terminal type query */
                     compatibility(VT100);
                     if (term->ldisc)
-                        ldisc_send(term->ldisc, term->id_string,
-                                   strlen(term->id_string), false);
+                        ldisc_send(term->ldisc, term->id_string->s,
+                                   term->id_string->len, false);
                     break;
                   case 'c':            /* RIS: restore power-on settings */
                     compatibility(VT100);
@@ -4522,8 +4524,8 @@ static void term_out(Terminal *term, bool called_from_term_data)
                         compatibility(VT100);
                         /* This is the response for a VT102 */
                         if (term->ldisc)
-                            ldisc_send(term->ldisc, term->id_string,
-                                       strlen(term->id_string), false);
+                            ldisc_send(term->ldisc, term->id_string->s,
+                                       term->id_string->len, false);
                         break;
                       case 'n':       /* DSR: cursor position query */
                         if (term->ldisc) {
@@ -5241,15 +5243,16 @@ static void term_out(Terminal *term, bool called_from_term_data)
                         /* Change the response to CSI c */
                         if (term->esc_args[0] == 50) {
                             int i;
-                            char lbuf[64];
-                            strcpy(term->id_string, "\033[?");
+                            strbuf_clear(term->id_string);
+                            put_datapl(term->id_string,
+                                       PTRLEN_LITERAL("\033[?"));
                             for (i = 1; i < term->esc_nargs; i++) {
                                 if (i != 1)
-                                    strcat(term->id_string, ";");
-                                sprintf(lbuf, "%u", term->esc_args[i]);
-                                strcat(term->id_string, lbuf);
+                                    put_byte(term->id_string, ';');
+                                put_fmt(term->id_string, "%u",
+                                        term->esc_args[i]);
                             }
-                            strcat(term->id_string, "c");
+                            put_byte(term->id_string, 'c');
                         }
 #if 0
                         /* Is this a good idea ?
