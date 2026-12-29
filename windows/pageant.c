@@ -1278,13 +1278,11 @@ static LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT message,
         unsigned command = wParam & ~0xF; /* low 4 bits reserved to Windows */
         switch (command) {
           case IDM_PUTTY: {
-            TCHAR cmdline[10];
-            cmdline[0] = '\0';
-            if (restrict_putty_acl)
-                strcat(cmdline, "&R");
-
-            if ((INT_PTR)ShellExecute(hwnd, NULL, putty_path, cmdline,
-                                      _T(""), SW_SHOW) <= 32) {
+            TCHAR *cmdline = dupstr(restrict_putty_acl ? "&R" : "");
+            INT_PTR retd = (INT_PTR)ShellExecute(
+                hwnd, NULL, putty_path, cmdline, _T(""), SW_SHOW);
+            sfree(cmdline);
+            if (retd <= 32) {
                 MessageBox(NULL, "Unable to execute PuTTY!",
                            "Error", MB_OK | MB_ICONERROR);
             }
@@ -1346,20 +1344,20 @@ static LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT message,
             if (wParam >= IDM_SESSIONS_BASE && wParam <= IDM_SESSIONS_MAX) {
                 MENUITEMINFO mii;
                 TCHAR buf[MAX_PATH + 1];
-                TCHAR param[MAX_PATH + 1];
                 memset(&mii, 0, sizeof(mii));
                 mii.cbSize = sizeof(mii);
                 mii.fMask = MIIM_TYPE;
                 mii.cch = MAX_PATH;
                 mii.dwTypeData = buf;
                 GetMenuItemInfo(session_menu, wParam, false, &mii);
-                param[0] = '\0';
-                if (restrict_putty_acl)
-                    strcat(param, "&R");
-                strcat(param, "@");
-                strcat(param, mii.dwTypeData);
-                if ((INT_PTR)ShellExecute(hwnd, NULL, putty_path, param,
-                                          _T(""), SW_SHOW) <= 32) {
+                char *cmdline = dupcat(
+                    restrict_putty_acl ? "&R" : "",
+                    "@",
+                    mii.dwTypeData);
+                INT_PTR retd = (INT_PTR)ShellExecute(
+                    hwnd, NULL, putty_path, cmdline, _T(""), SW_SHOW);
+                sfree(cmdline);
+                if (retd <= 32) {
                     MessageBox(NULL, "Unable to execute PuTTY!", "Error",
                                MB_OK | MB_ICONERROR);
                 }
